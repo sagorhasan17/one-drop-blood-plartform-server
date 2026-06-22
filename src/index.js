@@ -49,6 +49,18 @@ async function startServer() {
     const db = client.db("oneDropBloodDatabase");
     const requestedDonors = db.collection("requestedDonors");
 
+    app.get("/donors", async (req, res) => {
+      const result = await requestedDonors.find().toArray();
+      res.send(result);
+    });
+
+    //create a new donor
+    app.post("/api/create-donor", async (req, res) => {
+      const donorData = req.body;
+      const result = await requestedDonors.insertOne(donorData);
+      res.send(result);
+    });
+
     app.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
     });
