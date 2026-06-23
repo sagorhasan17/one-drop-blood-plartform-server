@@ -56,10 +56,159 @@ async function startServer() {
 
     //create a new donor
     app.post("/api/create-donor", async (req, res) => {
-      const donorData = req.body;
-      const result = await requestedDonors.insertOne(donorData);
-      res.send(result);
+      try {
+        const donorData = req.body;
+
+        const {
+          requesterName,
+          requesterEmail,
+          recipientName,
+          bloodGroup,
+          districtName,
+          hospitalName,
+          fullAddress,
+          requiredDate,
+          requiredTime,
+        } = donorData;
+
+        // Required Field Validation
+        if (!requesterName?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "Requester name is required",
+          });
+        }
+
+        if (!requesterEmail?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "Requester email is required",
+          });
+        }
+
+        if (!recipientName?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "Recipient name is required",
+          });
+        }
+
+        if (!bloodGroup?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "Blood group is required",
+          });
+        }
+
+        if (!districtName?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "District is required",
+          });
+        }
+
+        if (!hospitalName?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "Hospital name is required",
+          });
+        }
+
+        if (!fullAddress?.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: "Full address is required",
+          });
+        }
+
+        if (!requiredDate) {
+          return res.status(400).json({
+            success: false,
+            message: "Required date is required",
+          });
+        }
+
+        if (!requiredTime) {
+          return res.status(400).json({
+            success: false,
+            message: "Required time is required",
+          });
+        }
+
+        // Blood Group Validation
+        const validBloodGroups = [
+          "A+",
+          "A-",
+          "B+",
+          "B-",
+          "AB+",
+          "AB-",
+          "O+",
+          "O-",
+        ];
+
+        if (!validBloodGroups.includes(bloodGroup)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid blood group",
+          });
+        }
+
+        // Date Validation
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const requestedDate = new Date(requiredDate);
+
+        if (requestedDate < today) {
+          return res.status(400).json({
+            success: false,
+            message: "Past date is not allowed",
+          });
+        }
+
+        // Create Document
+        const bloodRequest = {
+          ...donorData,
+          status: "pending",
+          createdAt: new Date().toISOString(),
+        };
+
+        const result = await requestedDonors.insertOne(bloodRequest);
+
+        return res.status(201).json({
+          success: true,
+          insertedId: result.insertedId,
+          message: "Blood request created successfully",
+        });
+      } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
     });
+
+    //get a all donors
+    app.get("/api/get-donors", async (req, res) => {
+      try {
+        const result = await requestedDonors.find().toArray();
+        return res.status(200).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
+
+    // app.listen(PORT, () => {
+    //   console.log(`🚀 Server running on port ${PORT}`);
 
     app.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
