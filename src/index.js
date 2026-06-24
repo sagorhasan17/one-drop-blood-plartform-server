@@ -242,7 +242,6 @@ async function startServer() {
     app.patch("/api/donate-request/:id", async (req, res) => {
       try {
         const { id } = req.params;
-
         const { donorId, donorName, donorEmail } = req.body;
 
         // Validate Request ID
@@ -336,6 +335,23 @@ async function startServer() {
           success: false,
           message: "Internal server error",
           error: error.message,
+        });
+      }
+    });
+
+    //my request
+    app.get("/dashboard/donor/request-donor/my-requests", async (req, res) => {
+      try {
+        const { email } = req.query;
+        const result = await requestedDonors
+          .find({ requesterEmail: email })
+          .sort({ createdAt: -1 })
+          .toArray();
+
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({
+          message: error.message,
         });
       }
     });
