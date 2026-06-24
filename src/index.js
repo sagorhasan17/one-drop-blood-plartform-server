@@ -339,6 +339,33 @@ async function startServer() {
       }
     });
 
+    //get my donor request by id
+    app.get("/api/get-my-requests/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+        const result = await requestedDonors.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!result) {
+          return res.status(404).send({
+            success: false,
+            message: "Request not found",
+          });
+        }
+
+        res.send({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        res.status(500).send({
+          success: false,
+          message: error.message,
+        });
+      }
+    });
+
     //my request
     app.get("/dashboard/donor/request-donor/my-requests", async (req, res) => {
       try {
