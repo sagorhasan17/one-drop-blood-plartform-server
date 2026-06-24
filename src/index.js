@@ -2,7 +2,7 @@ import cors from "cors";
 import dns from "dns";
 import dotenv from "dotenv";
 import express from "express";
-import { MongoClient, ServerApiVersion } from "mongodb";
+import { MongoClient, ObjectId, ServerApiVersion } from "mongodb";
 
 dotenv.config();
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
@@ -48,6 +48,7 @@ async function startServer() {
     console.log("✅ MongoDB Connected Successfully");
     const db = client.db("oneDropBloodDatabase");
     const requestedDonors = db.collection("requestedDonors");
+    const usersCollection = db.collection("user");
 
     app.get("/donors", async (req, res) => {
       const result = await requestedDonors.find().toArray();
@@ -203,6 +204,138 @@ async function startServer() {
         return res.status(500).json({
           success: false,
           message: "Internal server error",
+        });
+      }
+    });
+
+    //get donors request by id
+    app.get("/api/get-donors/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid donor ID",
+          });
+        }
+        const result = await requestedDonors.findOne({ _id: new ObjectId(id) });
+        if (!result) {
+          return res.status(404).json({
+            success: false,
+            message: "Donor not found",
+          });
+        }
+        res.status(200).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        console.error(error);
+        res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
+
+    // Donate Request Accept
+    app.patch("/api/donate-request/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+
+        const { donorId, donorName, donorEmail } = req.body;
+
+        // Validate Request ID
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid request ID",
+          });
+        }
+
+        // Validate Donor Data
+        if (!donorId || !donorName || !donorEmail) {
+          return res.status(400).json({
+            success: false,
+            message: "Donor information is required",
+          });
+        }
+
+        // Find Donation Request
+        const existingRequest = await requestedDonors.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!existingRequest) {
+          return res.status(404).json({
+            success: false,
+            message: "Donation request not found",
+          });
+        }
+
+        // Prevent Multiple Accept
+        if (existingRequest.status !== "pending") {
+          return res.status(400).json({
+            success: false,
+            message: "This request has already been accepted",
+          });
+        }
+
+        // Update Donation Request
+        const requestUpdateResult = await requestedDonors.updateOne(
+          {
+            _id: new ObjectId(id),
+          },
+          {
+            $set: {
+              status: "inprogress",
+              donatedAt: new Date().toISOString(),
+              donatedBy: {
+                donorId,
+                donorName,
+                donorEmail,
+              },
+            },
+          },
+        );
+
+        // Find User
+        const donor = await usersCollection.findOne({
+          email: donorEmail,
+        });
+
+        let donorUpdateResult = null;
+        // Increment Total Donation
+        if (donor) {
+          donorUpdateResult = await usersCollection.updateOne(
+            {
+              email: donorEmail,
+            },
+            {
+              $inc: {
+                donationCount: 1,
+              },
+            },
+          );
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: "Donation request accepted successfully",
+
+          requestUpdated: requestUpdateResult.modifiedCount,
+
+          donorUpdated: donorUpdateResult?.modifiedCount || 0,
+
+          donorEmail,
+        });
+      } catch (error) {
+        console.error("Donate Request Error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+          error: error.message,
         });
       }
     });
