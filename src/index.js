@@ -383,6 +383,104 @@ async function startServer() {
       }
     });
 
+    //my request update
+    app.patch("/api/update-my-request/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+
+        // Validate ObjectId
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid request ID",
+          });
+        }
+
+        // Get form data
+        const {
+          recipientName,
+          districtName,
+          upazila,
+          hospitalName,
+          fullAddress,
+        } = req.body;
+
+        // Basic validation
+        if (
+          !recipientName ||
+          !districtName ||
+          !upazila ||
+          !hospitalName ||
+          !fullAddress
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "All fields are required",
+          });
+        }
+
+        // Check request exists
+        const existingRequest = await requestedDonors.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!existingRequest) {
+          return res.status(404).json({
+            success: false,
+            message: "Donation request not found",
+          });
+        }
+
+        // Optional: Prevent editing completed request
+        if (existingRequest.status === "completed") {
+          return res.status(400).json({
+            success: false,
+            message: "Completed requests cannot be updated",
+          });
+        }
+
+        // Update request
+        const updateResult = await requestedDonors.updateOne(
+          {
+            _id: new ObjectId(id),
+          },
+          {
+            $set: {
+              recipientName,
+              districtName,
+              upazila,
+              hospitalName,
+              fullAddress,
+              updatedAt: new Date(),
+            },
+          },
+        );
+
+        if (updateResult.modifiedCount === 0) {
+          return res.status(200).json({
+            success: true,
+            message: "No changes detected",
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: "Donation request updated successfully",
+          data: {
+            modifiedCount: updateResult.modifiedCount,
+          },
+        });
+      } catch (error) {
+        console.error("Update Request Error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Internal Server Error",
+          error: error.message,
+        });
+      }
+    });
+
     // app.listen(PORT, () => {
     //   console.log(`🚀 Server running on port ${PORT}`);
 
