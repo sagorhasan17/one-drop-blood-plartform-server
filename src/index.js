@@ -50,6 +50,24 @@ async function startServer() {
     const requestedDonors = db.collection("requestedDonors");
     const usersCollection = db.collection("user");
 
+    //get all users
+    app.get("/api/get-users", async (req, res) => {
+      try {
+        const result = await usersCollection.find().toArray();
+        return res.status(200).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
+
+    //get all donors
     app.get("/donors", async (req, res) => {
       const result = await requestedDonors.find().toArray();
       res.send(result);
@@ -366,13 +384,31 @@ async function startServer() {
       }
     });
 
-    //my request
-    app.get("/dashboard/donor/request-donor/my-requests", async (req, res) => {
+    //my request by email
+    app.get("/api/my-requests", async (req, res) => {
       try {
         const { email } = req.query;
         const result = await requestedDonors
           .find({ requesterEmail: email })
           .sort({ createdAt: -1 })
+          .toArray();
+
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({
+          message: error.message,
+        });
+      }
+    });
+
+    //my request by email with limit
+    app.get("/api/my-requests-with-limit", async (req, res) => {
+      try {
+        const { email } = req.query;
+        const result = await requestedDonors
+          .find({ requesterEmail: email })
+          .sort({ createdAt: -1 })
+          .limit(3)
           .toArray();
 
         res.send(result);
