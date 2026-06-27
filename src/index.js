@@ -517,6 +517,94 @@ async function startServer() {
       }
     });
 
+    // update profile
+    app.patch("/api/update-profile", async (req, res) => {
+      try {
+        const {
+          name,
+          phone,
+          email,
+          location,
+          status,
+          totalDonations,
+          upazila,
+          district,
+          bloodGroup,
+          gender,
+          lastDonate,
+          lastDonation,
+        } = req.body;
+
+        // Required validation
+        if (
+          !name ||
+          !phone ||
+          !email ||
+          !location ||
+          !status ||
+          !upazila ||
+          !district ||
+          !bloodGroup ||
+          !gender
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Required fields are missing.",
+          });
+        }
+
+        const updateResult = await usersCollection.updateOne(
+          { email },
+          {
+            $set: {
+              name,
+              phone,
+              location,
+              status,
+              totalDonations: totalDonations ?? 0,
+              upazila,
+              district,
+              bloodGroup,
+              gender,
+              lastDonate: lastDonate || null,
+              lastDonation: lastDonation || null,
+              updatedAt: new Date(),
+            },
+          },
+        );
+
+        if (updateResult.matchedCount === 0) {
+          return res.status(404).json({
+            success: false,
+            message: "User not found.",
+          });
+        }
+
+        if (updateResult.modifiedCount === 0) {
+          return res.status(200).json({
+            success: true,
+            message: "No changes detected.",
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: "Profile updated successfully.",
+          data: {
+            modifiedCount: updateResult.modifiedCount,
+          },
+        });
+      } catch (error) {
+        console.error("Update Profile Error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Internal Server Error",
+          error: error.message,
+        });
+      }
+    });
+
     // app.listen(PORT, () => {
     //   console.log(`🚀 Server running on port ${PORT}`);
 
