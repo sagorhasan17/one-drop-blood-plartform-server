@@ -49,6 +49,7 @@ async function startServer() {
     const db = client.db("oneDropBloodDatabase");
     const requestedDonors = db.collection("requestedDonors");
     const usersCollection = db.collection("user");
+    const fundingCollection = db.collection("funding");
 
     //get all users
     app.get("/api/get-users", async (req, res) => {
@@ -205,6 +206,94 @@ async function startServer() {
         return res.status(500).json({
           success: false,
           message: "Internal server error",
+        });
+      }
+    });
+
+    // save funding
+    app.post("/api/save-funding", async (req, res) => {
+      try {
+        const {
+          checkoutStatus,
+          paymentStatus,
+          stripeSessionId,
+          paymentIntentId,
+          amount,
+          currency,
+          customerEmail,
+        } = req.body;
+
+        // Required validation
+        if (
+          !checkoutStatus ||
+          !paymentStatus ||
+          !stripeSessionId ||
+          !paymentIntentId ||
+          amount === undefined ||
+          !currency ||
+          !customerEmail
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "All required fields are required.",
+          });
+        }
+
+        // Payment validation
+        if (paymentStatus !== "paid") {
+          return res.status(400).json({
+            success: false,
+            message: "Payment is not completed.",
+          });
+        }
+
+        // Amount validation
+        if (typeof amount !== "number" || amount <= 0) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid payment amount.",
+          });
+        }
+        // Duplicate payment check
+        const alreadyExists = await fundingCollection.findOne({
+          paymentIntentId,
+        });
+
+        if (alreadyExists) {
+          return res.status(409).json({
+            success: false,
+            message: "This payment has already been saved.",
+          });
+        }
+
+        // Funding document
+        const funding = {
+          checkoutStatus,
+          paymentStatus,
+          stripeSessionId,
+          paymentIntentId,
+          amount,
+          currency: currency.toUpperCase(),
+          customerEmail,
+
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+
+        const result = await fundingCollection.insertOne(funding);
+
+        return res.status(201).json({
+          success: true,
+          message: "Funding saved successfully.",
+          insertedId: result.insertedId,
+        });
+      } catch (error) {
+        console.error("Save Funding Error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error.",
+          error: error.message,
         });
       }
     });
@@ -605,9 +694,7 @@ async function startServer() {
       }
     });
 
-    // app.listen(PORT, () => {
-    //   console.log(`🚀 Server running on port ${PORT}`);
-
+    //listening to port
     app.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
     });
