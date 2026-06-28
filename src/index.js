@@ -433,6 +433,29 @@ async function startServer() {
       }
     });
 
+    //get filter donors request
+    app.get("/api/get-filter-donors-requests", async (req, res) => {
+      try {
+        const { status } = req.query;
+        const query = {};
+        if (status) {
+          query.status = status;
+        }
+        const result = await requestedDonors.find(query).toArray();
+        return res.status(200).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        console.error(error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
+
     //get donors request by id
     app.get("/api/get-donors/:id", verifyToken, async (req, res) => {
       try {
