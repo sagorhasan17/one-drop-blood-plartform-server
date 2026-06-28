@@ -50,9 +50,93 @@ async function startServer() {
     const requestedDonors = db.collection("requestedDonors");
     const usersCollection = db.collection("user");
     const fundingCollection = db.collection("funding");
+    const sessionsCollection = db.collection("session");
+
+    // Middleware to verify token
+    const verifyToken = async (req, res, next) => {
+      const authHeader = req.headers.authorization;
+      if (!authHeader) {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+      const token = authHeader.split(" ")[1];
+      if (!token) {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+      const query = { token: token };
+      const session = await sessionsCollection.findOne(query);
+      if (!session) {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+      const userId = session?.userId;
+      const userQuery = { _id: userId };
+      const user = await usersCollection.findOne(userQuery);
+      if (!user) {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+      req.user = user;
+      next();
+    };
+    // Middleware to verify donor token
+    const verifyDonorToken = async (req, res, next) => {
+      if (req.user.role !== "donor") {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+
+      next();
+    };
+    // Middleware to verify volunteer token
+    const verifyVolunteerToken = async (req, res, next) => {
+      if (req.user.role !== "volunteer") {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+
+      next();
+    };
+    // Middleware to verify admin token
+    const verifyAdminToken = async (req, res, next) => {
+      if (req.user.role !== "admin") {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+      }
+
+      next();
+    };
+    // Middleware to verify admin or volunteer token
+    const verifyVolunteerOrAdminToken = (req, res, next) => {
+      const allowedRoles = ["admin", "volunteer"];
+
+      if (!allowedRoles.includes(req.user.role)) {
+        return res.status(403).json({
+          success: false,
+          message: "Forbidden: Access denied",
+        });
+      }
+
+      next();
+    };
 
     //get all users
-    app.get("/api/get-users", async (req, res) => {
+    app.get("/api/get-users", verifyToken, async (req, res) => {
       try {
         const result = await usersCollection.find().toArray();
         return res.status(200).json({
@@ -68,6 +152,23 @@ async function startServer() {
       }
     });
 
+    // update user
+    app.patch("/users/:id/role", async (req, res) => {
+      const { id } = req.params;
+      const { role } = req.body;
+
+      const result = await usersCollection.updateOne(
+        { _id: new ObjectId(id) },
+        {
+          $set: {
+            role,
+          },
+        },
+      );
+
+      res.send(result);
+    });
+
     //get all donors
     app.get("/donors", async (req, res) => {
       const result = await requestedDonors.find().toArray();
@@ -75,7 +176,7 @@ async function startServer() {
     });
 
     //create a new donor
-    app.post("/api/create-donor", async (req, res) => {
+    app.post("/api/create-donor", verifyToken, async (req, res) => {
       try {
         const donorData = req.body;
 
@@ -298,8 +399,25 @@ async function startServer() {
       }
     });
 
+    //get all funding
+    app.get("/api/get-funding", async (req, res) => {
+      try {
+        const result = await fundingCollection.find().toArray();
+        return res.status(200).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
+
     //get a all donors
-    app.get("/api/get-donors", async (req, res) => {
+    app.get("/api/get-donors-requests", verifyToken, async (req, res) => {
       try {
         const result = await requestedDonors.find().toArray();
         return res.status(200).json({
@@ -316,7 +434,7 @@ async function startServer() {
     });
 
     //get donors request by id
-    app.get("/api/get-donors/:id", async (req, res) => {
+    app.get("/api/get-donors/:id", verifyToken, async (req, res) => {
       try {
         const { id } = req.params;
         if (!ObjectId.isValid(id)) {
@@ -607,7 +725,7 @@ async function startServer() {
     });
 
     // update profile
-    app.patch("/api/update-profile", async (req, res) => {
+    app.patch("/api/update-profile", verifyToken, async (req, res) => {
       try {
         const {
           name,
