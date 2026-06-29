@@ -160,6 +160,29 @@ async function startServer() {
       }
     });
 
+    // stats api
+    app.get("/api/stats", async (req, res) => {
+      try {
+        const totalUsers = await usersCollection.countDocuments();
+        const totalDonorRequests = await requestedDonors.countDocuments();
+
+        res.status(200).json({
+          success: true,
+          data: {
+            totalUsers,
+            totalDonorRequests,
+          },
+        });
+      } catch (error) {
+        console.error("Stats API Error:", error);
+
+        res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
+
     // update user
     app.patch("/users/:id/role", async (req, res) => {
       const { id } = req.params;
