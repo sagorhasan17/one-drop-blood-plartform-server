@@ -3,9 +3,9 @@ import dns from "dns";
 import dotenv from "dotenv";
 import express from "express";
 import { MongoClient, ObjectId, ServerApiVersion } from "mongodb";
-
 dotenv.config();
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -44,7 +44,15 @@ const client = new MongoClient(uri, {
 async function startServer() {
   try {
     await client.connect();
-    await client.db("admin").command({ ping: 1 });
+
+    // client
+    //   .connect(() => {
+    //     console.log("✅ MongoDB Connected Successfully");
+    //   })
+    //   .catch((error) => {
+    //     console.error("❌ MongoDB Connection Error");
+    //     console.error(error);
+    //   });
     console.log("✅ MongoDB Connected Successfully");
     const db = client.db("oneDropBloodDatabase");
     const requestedDonors = db.collection("requestedDonors");
@@ -432,6 +440,25 @@ async function startServer() {
         });
       }
     });
+    //get a all donors
+    app.get("/api/get-donors-requests-no-token", async (req, res) => {
+      try {
+        const result = await requestedDonors
+          .find({ status: { $ne: "done" } }) // exclude "done"
+          .toArray();
+
+        return res.status(200).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
+        });
+      }
+    });
 
     //get filter donors request
     app.get("/api/get-filter-donors-requests", async (req, res) => {
@@ -441,6 +468,22 @@ async function startServer() {
         if (status) {
           query.status = status;
         }
+        if (req.query.page) {
+          const page = parseInt(req.query.page);
+          const perPage = req.query.perPage || 10;
+          const skipItems = (page - 1) * perPage;
+
+          const cursor = requestedDonors
+            .find(query)
+            .skip(skipItems)
+            .limit(perPage);
+
+          const result = await cursor.toArray();
+          return res.status(200).json({
+            success: true,
+            data: result,
+          });
+        }
         const result = await requestedDonors.find(query).toArray();
         return res.status(200).json({
           success: true,
@@ -448,7 +491,6 @@ async function startServer() {
         });
       } catch (error) {
         console.error(error);
-
         return res.status(500).json({
           success: false,
           message: "Internal server error",
@@ -846,3 +888,4 @@ async function startServer() {
 }
 
 startServer();
+// export default app;
